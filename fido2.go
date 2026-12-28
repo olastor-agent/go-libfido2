@@ -28,6 +28,9 @@ func init() {
 type Device struct {
 	path string
 
+	// transport is set if the device uses a Transport instead of HID.
+	transport bool
+
 	// Device instance if open.
 	dev *C.fido_dev_t
 	sync.Mutex
@@ -322,6 +325,12 @@ func SelectDevice(devs []*Device, timeout time.Duration) (*Device, error) {
 
 func (d *Device) open() (*C.fido_dev_t, error) {
 	dev := C.fido_dev_new()
+	if d.transport {
+		if err := setTransportIO(dev); err != nil {
+			C.fido_dev_free(&dev)
+			return nil, err
+		}
+	}
 	if cErr := C.fido_dev_open(dev, C.CString(d.path)); cErr != C.FIDO_OK {
 		return nil, errors.Wrap(errFromCode(cErr), "failed to open")
 	}
